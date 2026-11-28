@@ -30,6 +30,7 @@ def start_web():
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
 
+
 # --- NETTOYAGE ET EXTRACTION DES COORDONNEES ---
 def extract_coordinates(text):
 
@@ -52,8 +53,9 @@ def extract_coordinates(text):
     )
 
     # Recherche des coordonnées avec |, / ou ,
+    # Accepte les nombres de toutes longueurs
     match = re.search(
-        r"(?<!\d)[(（]?\s*(-?\d{1,3})\s*[|/,]\s*(-?\d{1,3})\s*[)）]?",
+        r"(?<![\d-])[(（]?\s*(-?\d+)\s*[|/,]\s*(-?\d+)\s*[)）]?(?!\d)",
         text
     )
 
@@ -63,10 +65,12 @@ def extract_coordinates(text):
     x = int(match.group(1))
     y = int(match.group(2))
 
+    # Limites strictes de Travian
     if -200 <= x <= 200 and -200 <= y <= 200:
         return x, y
 
     return None
+
 
 # --- INITIALISATION DISCORD ---
 intents = discord.Intents.default()
