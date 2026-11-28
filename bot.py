@@ -1,6 +1,8 @@
+
 import os
 import re
 import threading
+import unicodedata
 import discord
 
 from flask import Flask
@@ -28,6 +30,44 @@ def start_web():
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
 
+# --- NETTOYAGE ET EXTRACTION DES COORDONNEES ---
+def extract_coordinates(text):
+
+    # Normalisation Unicode
+    text = unicodedata.normalize("NFKC", text)
+
+    # Remplacement des différents signes moins
+    text = text.translate(str.maketrans({
+        "−": "-",
+        "–": "-",
+        "—": "-",
+        "﹣": "-",
+        "－": "-"
+    }))
+
+    # Suppression des caractères invisibles
+    text = "".join(
+        c for c in text
+        if unicodedata.category(c) not in ("Cf", "Cc")
+    )
+
+    # Recherche des coordonnées avec |, / ou ,
+    match = re.search(
+        r"(?<!\d)[(（]?\s*(-?\d{1,3})\s*[|/,]\s*(-?\d{1,3})\s*[)）]?",
+        text
+    )
+
+    if not match:
+        return None
+
+    x = int(match.group(1))
+    y = int(match.group(2))
+
+    if -200 <= x <= 200 and -200 <= y <= 200:
+        return x, y
+
+    return None
+
 # --- INITIALISATION DISCORD ---
 intents = discord.Intents.default()
 intents.message_content = True
@@ -53,27 +93,21 @@ async def on_ready():
     name="coord",
     description="Donne un lien Travian TS7 pour les coordonnées"
 )
-@app_commands.describe(coords="Coordonnées au format x/y (ex: -10/25)")
+@app_commands.describe(
+    coords="Coordonnées (ex: -10/25 ou -10|25)"
+)
 async def coord(interaction: discord.Interaction, coords: str):
 
-    match = re.fullmatch(r"\s*(-?\d+)\s*/\s*(-?\d+)\s*", coords)
+    result = extract_coordinates(coords)
 
-    if not match:
+    if not result:
         await interaction.response.send_message(
-            "⚠️ Format invalide ! Utilise /coord coords: -10/25",
+            "⚠️ Coordonnées invalides ! Exemple : -10/25 ou -10|25",
             ephemeral=True
         )
         return
 
-    x = int(match.group(1))
-    y = int(match.group(2))
-
-    if not (-200 <= x <= 200 and -200 <= y <= 200):
-        await interaction.response.send_message(
-            f"⚠️ Coordonnées invalides : ({x}, {y}). Limite : -200 à 200.",
-            ephemeral=True
-        )
-        return
+    x, y = result
 
     link = f"{TRAVIAN_URL}?x={x}&y={y}"
 
@@ -82,27 +116,24 @@ async def coord(interaction: discord.Interaction, coords: str):
         f"🔗 [Voir sur la carte]({link})"
     )
 
-# --- DÉTECTION AUTOMATIQUE ---
+# --- DETECTION AUTOMATIQUE ---
 @bot.event
 async def on_message(message):
 
     if message.author.bot:
         return
 
-    match = re.search(r"(-?\d{1,3})/(-?\d{1,3})", message.content)
+    result = extract_coordinates(message.content)
 
-    if match:
-        x = int(match.group(1))
-        y = int(match.group(2))
+    if result:
+        x, y = result
 
-        if -200 <= x <= 200 and -200 <= y <= 200:
+        url = f"{TRAVIAN_URL}?x={x}&y={y}"
 
-            url = f"{TRAVIAN_URL}?x={x}&y={y}"
-
-            await message.channel.send(
-                f"🌍 **KL BOT :** ({x}, {y})\n"
-                f"🔗 [KL BOT LINK]({url})"
-            )
+        await message.channel.send(
+            f"🌍 **KL BOT :** ({x}, {y})\n"
+            f"🔗 [KL BOT LINK]({url})"
+        )
 
     await bot.process_commands(message)
 
@@ -110,10 +141,15 @@ async def on_message(message):
 if __name__ == "__main__":
 
     if not TOKEN:
-        raise RuntimeError("DISCORD_TOKEN absent des variables Render")
+        raise RuntimeError(
+            "DISCORD_TOKEN absent des variables Render"
+        )
 
     print("🟢 Démarrage du serveur web...")
-    threading.Thread(target=start_web, daemon=True).start()
+    threading.Thread(
+        target=start_web,
+        daemon=True
+    ).start()
 
     print("🟢 Démarrage du bot Travian...")
     bot.run(TOKEN)
