@@ -101,7 +101,7 @@ async def on_message(message):
 
             await message.channel.send(
                 f"🌍 **KL BOT :** ({x}, {y})\n"
-                f"🔗 [Vers Ingame Travian]({url})"
+                f"🔗 [KL BOT LINK]({url})"
             )
 
     await bot.process_commands(message)
