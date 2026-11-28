@@ -7,7 +7,7 @@ from discord.ext import commands
 # --- CONFIGURATION ---
 TOKEN = os.getenv("DISCORD_TOKEN")  # récupéré depuis Render (jamais dans le code)
 GUILD_ID = 1291147657892331604
-TRAVIAN_URL = "https://ts4.x1.international.travian.com/position_details.php"
+TRAVIAN_URL = "https://ts7.x1.international.travian.com/position_details.php"
 
 # --- INITIALISATION ---
 intents = discord.Intents.default()
@@ -27,7 +27,7 @@ async def on_ready():
         print(f"⚠️ Erreur de synchronisation : {e}")
 
 # --- COMMANDE SLASH ---
-@bot.tree.command(name="coord", description="Donne un lien Travian TS4 pour les coordonnées")
+@bot.tree.command(name="coord", description="Donne un lien Travian TS7 pour les coordonnées")
 @app_commands.describe(coords="Coordonnées au format x/y (ex: -10/25)")
 async def coord(interaction: discord.Interaction, coords: str):
     try:
@@ -72,7 +72,7 @@ async def on_message(message):
         if -200 <= x <= 200 and -200 <= y <= 200:
             url = f"{TRAVIAN_URL}?x={x}&y={y}"
             await message.channel.send(
-                f"🌍 **Coordonnées détectées :** ({x}, {y})\n🔗 [Voir sur la carte TS4]({url})"
+                f"🌍 **KL BOT:** ({x}, {y})\n🔗 [Vers Ingame Travian]({url})"
             )
 
     await bot.process_commands(message)
